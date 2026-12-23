@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>椰！· 转盘与关卡</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background:
+                radial-gradient(ellipse at 20% 30%, rgba(100, 150, 220, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 70%, rgba(70, 110, 190, 0.12) 0%, transparent 50%),
+                linear-gradient(180deg, #0a1428 0%, #0d1f3c 40%, #122a4e 70%, #0a1628 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.2rem 1rem 2rem;
+            color: #c8d8f0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body::before {
+            content: '';
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 0;
+            background-image:
+                radial-gradient(1.5px 1.5px at 10% 15%, rgba(255,255,255,0.85), transparent),
+                radial-gradient(1.5px 1.5px at 25% 8%, rgba(255,255,255,0.7), transparent),
+                radial-gradient(1px 1px at 40% 20%, rgba(255,255,255,0.6), transparent),
+                radial-gradient(1.5px 1.5px at 55% 5%, rgba(255,255,255,0.8), transparent),
+                radial-gradient(1px 1px at 70% 18%, rgba(255,255,255,0.65), transparent),
+                radial-gradient(1.5px 1.5px at 85% 10%, rgba(255,255,255,0.75), transparent),
+                radial-gradient(1px 1px at 15% 45%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1.5px 1.5px at 35% 55%, rgba(255,255,255,0.7), transparent),
+                radial-gradient(1px 1px at 60% 48%, rgba(255,255,255,0.55), transparent),
+                radial-gradient(1.5px 1.5px at 78% 52%, rgba(255,255,255,0.8), transparent),
+                radial-gradient(1px 1px at 92% 42%, rgba(255,255,255,0.6), transparent),
+                radial-gradient(1.5px 1.5px at 8% 72%, rgba(255,255,255,0.7), transparent),
+                radial-gradient(1px 1px at 28% 80%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1.5px 1.5px at 48% 75%, rgba(255,255,255,0.8), transparent),
+                radial-gradient(1px 1px at 68% 85%, rgba(255,255,255,0.6), transparent),
+                radial-gradient(1.5px 1.5px at 88% 78%, rgba(255,255,255,0.75), transparent),
+                radial-gradient(1px 1px at 18% 92%, rgba(255,255,255,0.5), transparent),
+                radial-gradient(1.5px 1.5px at 42% 95%, rgba(255,255,255,0.7), transparent),
+                radial-gradient(1px 1px at 62% 90%, rgba(255,255,255,0.55), transparent),
+                radial-gradient(1.5px 1.5px at 82% 96%, rgba(255,255,255,0.8), transparent);
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            animation: twinkle 4s infinite alternate ease-in-out;
+        }
+
+        @keyframes twinkle { 0% { opacity: 0.7; } 50% { opacity: 1; } 100% { opacity: 0.8; } }
+
+        .main-title {
+            font-size: 3.6rem; font-weight: 800; letter-spacing: 4px;
+            color: #e8f0ff;
+            text-shadow: 0 4px 0 #1a3a6a, 0 8px 24px rgba(80, 140, 220, 0.5), 0 0 40px rgba(100, 160, 255, 0.3);
+            margin-bottom: 1.2rem; line-height: 1.1; text-align: center;
+            position: relative; display: inline-block; z-index: 1;
+        }
+
+        .content-wrapper {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 1.8rem; max-width: 560px; width: 100%;
+            background: rgba(16, 32, 60, 0.55);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border-radius: 48px; padding: 1.8rem 1.5rem;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(100, 150, 220, 0.25) inset;
+            position: relative; z-index: 1;
+        }
+
+        .wheel-section { width: 100%; display: flex; flex-direction: column; align-items: center; position: relative; }
+
+        .wheel-container {
+            position: relative; width: 100%; max-width: 460px; aspect-ratio: 1 / 1;
+            margin: 0 auto; filter: drop-shadow(0 15px 25px rgba(0, 20, 60, 0.6));
+            touch-action: none; -webkit-tap-highlight-color: transparent;
+        }
+
+        #wheelCanvas {
+            width: 100%; height: 100%; display: block; border-radius: 50%;
+            cursor: pointer; background: #fefefe;
+            box-shadow: 0 0 0 5px rgba(255,255,255,0.9), 0 0 0 9px rgba(120, 170, 240, 0.7), 0 22px 40px -8px rgba(0, 0, 0, 0.7);
+            touch-action: none;
+        }
+
+        .pointer {
+            position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0;
+            border-left: 20px solid transparent; border-right: 20px solid transparent;
+            border-top: 36px solid #7eb8ff;
+            filter: drop-shadow(0 0 10px rgba(100, 160, 255, 0.7));
+            z-index: 10; pointer-events: none;
+        }
+
+        .pointer::after {
+            content: ''; position: absolute; top: -9px; left: -13px;
+            width: 26px; height: 26px; background: #7eb8ff; border-radius: 50%;
+            box-shadow: 0 0 0 4px #0d1f3c, 0 0 14px rgba(100, 160, 255, 0.6);
+        }
+
+        .wheel-hint {
+            margin-top: 1.4rem; font-size: 1rem; color: #a0c0e8; letter-spacing: 1px;
+            background: rgba(30, 60, 110, 0.7); padding: 0.55rem 1.4rem; border-radius: 40px;
+            font-weight: 500; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(100, 150, 220, 0.3) inset;
+            transition: all 0.2s; touch-action: manipulation; cursor: pointer;
+        }
+
+        .wheel-hint.clicked { background: #3b6fc4; color: #fff; transform: scale(1.02); }
+
+        .links-section { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 1rem; }
+
+        .dropdown { position: relative; width: 100%; }
+
+        .dropdown-trigger {
+            display: flex; align-items: center; gap: 0.9rem;
+            background: rgba(20, 40, 80, 0.75); padding: 1.15rem 1.5rem; border-radius: 24px;
+            box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(100, 150, 220, 0.3) inset;
+            transition: all 0.25s; border-left: 7px solid #5a9ae0;
+            color: #d8e6ff; font-size: 1.2rem; font-weight: 600; cursor: pointer; width: 100%;
+            user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+        }
+
+        .dropdown-trigger .box-icon { font-size: 1.6rem; }
+        .dropdown-trigger .box-arrow { margin-left: auto; font-size: 1.4rem; opacity: 0.6; }
+
+        .dropdown-trigger:hover {
+            transform: translateY(-4px) scale(1.01);
+            box-shadow: 0 18px 28px -10px rgba(0, 0, 0, 0.6), 0 0 0 2px #5a9ae0 inset;
+            border-left-width: 10px; background: rgba(28, 52, 96, 0.85);
+        }
+
+        .dropdown:nth-child(1) .dropdown-trigger { border-left-color: #5a9ae0; }
+        .dropdown:nth-child(2) .dropdown-trigger { border-left-color: #6bb0d4; }
+        .dropdown:nth-child(3) .dropdown-trigger { border-left-color: #8cc4e8; }
+
+        .dropdown-menu {
+            width: 100%; background: rgba(16, 32, 60, 0.95); border-radius: 20px;
+            box-shadow: 0 18px 30px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(100, 150, 220, 0.3) inset;
+            padding: 0; margin-top: 0; opacity: 0; visibility: hidden; max-height: 0; overflow: hidden;
+            transition: max-height 0.35s ease, opacity 0.3s ease, visibility 0.3s ease, margin-top 0.3s ease, padding 0.3s ease;
+        }
+
+        .dropdown.open .dropdown-menu {
+            opacity: 1; visibility: visible; max-height: 520px; margin-top: 10px;
+            padding: 0.5rem 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+        }
+
+        .dropdown-menu a {
+            display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 1.5rem;
+            text-decoration: none; color: #c8dcf8; font-size: 1.05rem; font-weight: 500;
+            border-left: 4px solid transparent; transition: background 0.15s, padding-left 0.15s, color 0.25s;
+            cursor: pointer;
+        }
+
+        .dropdown-menu a:hover { background: rgba(60, 100, 170, 0.4); padding-left: 1.9rem; border-left-color: #7eb8ff; color: #fff; }
+        .dropdown-menu a .level-icon { font-size: 1rem; opacity: 0.8; }
+
+        .dropdown-menu a.passed {
+            color: #ffd84d;
+            background: rgba(255, 200, 40, 0.14);
+            border-left-color: #ffd84d;
+            font-weight: 700;
+        }
+        .dropdown-menu a.passed:hover {
+            background: rgba(255, 200, 40, 0.25);
+            color: #ffe885;
+            border-left-color: #ffe885;
+        }
+        .dropdown-menu a.passed::after {
+            content: ' ✓';
+            margin-left: auto;
+            font-size: 0.9rem;
+            color: #ffd84d;
+        }
+
+        /* ===== 图片弹层 ===== */
+        .image-modal {
+            position: fixed; inset: 0; background: rgba(4, 10, 25, 0.75);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1100; opacity: 0; visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .image-modal.show { opacity: 1; visibility: visible; }
+
+        .image-box {
+            background: linear-gradient(160deg, #142a4e, #0d1f3c);
+            border-radius: 36px; padding: 1.5rem 1.5rem 1.8rem;
+            text-align: center; max-width: 460px; width: 88%;
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(120, 170, 240, 0.4), 0 0 0 5px rgba(10, 25, 50, 0.8);
+            transform: scale(0.85); transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+        }
+
+        .image-modal.show .image-box { transform: scale(1); }
+
+        .image-box .img-title {
+            font-size: 1.4rem; font-weight: 700; color: #a8c8f0; margin-bottom: 0.8rem;
+        }
+
+        .image-box .img-wrap {
+            border-radius: 20px; overflow: hidden; background: #0a1428;
+            box-shadow: 0 0 0 2px rgba(120, 170, 240, 0.3) inset;
+            margin-bottom: 1rem;
+        }
+
+        .image-box .img-wrap img {
+            width: 100%; height: auto; display: block; max-height: 60vh; object-fit: contain;
+        }
+
+        .image-box .close-img-btn {
+            background: #3b6fc4; color: #fff; border: none;
+            padding: 0.85rem 2.4rem; border-radius: 40px; font-size: 1.05rem; font-weight: 600;
+            cursor: pointer; box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.7);
+        }
+
+        .image-box .close-img-btn:hover { background: #4d84e0; transform: scale(1.03); }
+
+        /* ===== 转盘结果弹窗 ===== */
+        .result-modal {
+            position: fixed; inset: 0; background: rgba(4, 10, 25, 0.7);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .result-modal.show { opacity: 1; visibility: visible; }
+
+        .result-box {
+            background: linear-gradient(160deg, #142a4e, #0d1f3c); border-radius: 40px;
+            padding: 2.4rem 2rem 2rem; text-align: center; max-width: 440px; width: 88%;
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(120, 170, 240, 0.4), 0 0 0 5px rgba(10, 25, 50, 0.8);
+            transform: scale(0.85); transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+        }
+
+        .result-modal.show .result-box { transform: scale(1); }
+
+        .result-box .congrats-title { font-size: 1.5rem; font-weight: 700; color: #a8c8f0; margin-bottom: 0.6rem; }
+
+        .result-box .result-text {
+            font-size: 2.2rem; font-weight: 800; color: #e8f2ff;
+            background: rgba(60, 110, 180, 0.5); padding: 1rem 1.2rem; border-radius: 20px;
+            margin: 1rem 0; line-height: 1.4; word-break: break-word;
+        }
+
+        .result-box .close-btn {
+            margin-top: 1rem; background: #3b6fc4; color: #fff; border: none;
+            padding: 0.9rem 2.6rem; border-radius: 40px; font-size: 1.1rem; font-weight: 600;
+            cursor: pointer; box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.7);
+        }
+
+        .result-box .close-btn:hover { background: #4d84e0; transform: scale(1.03); }
+
+        @media (max-width: 600px) {
+            body { padding: 0.8rem 0.8rem 1.5rem; }
+            .main-title { font-size: 3rem; }
+            .content-wrapper { padding: 1.4rem 1rem; border-radius: 36px; gap: 1.4rem; }
+            .wheel-container { max-width: 380px; }
+            .pointer { border-left-width: 16px; border-right-width: 16px; border-top-width: 28px; top: -15px; }
+            .pointer::after { width: 20px; height: 20px; top: -7px; left: -10px; }
+            .dropdown-trigger { padding: 1rem 1.2rem; font-size: 1.1rem; }
+            .result-box .result-text { font-size: 1.8rem; }
+            .image-box { padding: 1.2rem 1rem 1.4rem; }
+            .image-box .img-title { font-size: 1.2rem; }
+        }
+
+        @media (max-width: 400px) {
+            .main-title { font-size: 2.6rem; }
+            .wheel-container { max-width: 300px; }
+            .dropdown-trigger { font-size: 1rem; padding: 0.9rem 1rem; }
+            .dropdown-menu a { font-size: 0.95rem; padding: 0.7rem 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="main-title">椰！</h1>
+
+    <div class="content-wrapper">
+        <div class="wheel-section">
+            <div class="wheel-container" id="wheelContainer">
+                <div class="pointer"></div>
+                <canvas id="wheelCanvas" width="800" height="800"></canvas>
+            </div>
+            <div class="wheel-hint" id="wheelHint">点击转盘试试运气</div>
+        </div>
+
+        <div class="links-section">
+            <!-- 下拉菜单 1：dj！冲锋（第一关到第五关） -->
+            <div class="dropdown" data-menu="dj">
+                <div class="dropdown-trigger">
+                    <span class="box-icon">⚡</span><span>dj！冲锋</span><span class="box-arrow">▾</span>
+                </div>
+                <div class="dropdown-menu">
+                    <a data-img="img1" data-menu="dj" data-level="1"><span class="level-icon">1️⃣</span> 第一关</a>
+                    <a data-img="img2" data-menu="dj" data-level="2"><span class="level-icon">2️⃣</span> 第二关</a>
+                    <a data-img="img3" data-menu="dj" data-level="3"><span class="level-icon">3️⃣</span> 第三关</a>
+                    <a data-img="img4" data-menu="dj" data-level="4"><span class="level-icon">4️⃣</span> 第四关</a>
+                    <a data-img="img5" data-menu="dj" data-level="5"><span class="level-icon">5️⃣</span> 第五关</a>
+                </div>
+            </div>
+
+            <!-- 下拉菜单 2：还没想好（独立命名空间 nothought1） -->
+            <div class="dropdown" data-menu="nothought1">
+                <div class="dropdown-trigger">
+                    <span class="box-icon">🌊</span><span>还没想好</span><span class="box-arrow">▾</span>
+                </div>
+                <div class="dropdown-menu">
+                    <a data-img="img1" data-menu="nothought1" data-level="1"><span class="level-icon">1️⃣</span> 第一关</a>
+                    <a data-img="img2" data-menu="nothought1" data-level="2"><span class="level-icon">2️⃣</span> 第二关</a>
+                    <a data-img="img3" data-menu="nothought1" data-level="3"><span class="level-icon">3️⃣</span> 第三关</a>
+                    <a data-img="img4" data-menu="nothought1" data-level="4"><span class="level-icon">4️⃣</span> 第四关</a>
+                    <a data-img="img5" data-menu="nothought1" data-level="5"><span class="level-icon">5️⃣</span> 第五关</a>
+                    <a data-img="img6" data-menu="nothought1" data-level="6"><span class="level-icon">6️⃣</span> 第六关</a>
+                    <a data-img="img7" data-menu="nothought1" data-level="7"><span class="level-icon">7️⃣</span> 第七关</a>
+                    <a data-img="img8" data-menu="nothought1" data-level="8"><span class="level-icon">8️⃣</span> 第八关</a>
+                    <a data-img="img9" data-menu="nothought1" data-level="9"><span class="level-icon">9️⃣</span> 第九关</a>
+                    <a data-img="img10" data-menu="nothought1" data-level="10"><span class="level-icon">🔟</span> 第十关</a>
+                </div>
+            </div>
+
+            <!-- 下拉菜单 3：还没想好（独立命名空间 nothought2） -->
+            <div class="dropdown" data-menu="nothought2">
+                <div class="dropdown-trigger">
+                    <span class="box-icon">🍮</span><span>还没想好</span><span class="box-arrow">▾</span>
+                </div>
+                <div class="dropdown-menu">
+                    <a data-img="img1" data-menu="nothought2" data-level="1"><span class="level-icon">1️⃣</span> 第一关</a>
+                    <a data-img="img2" data-menu="nothought2" data-level="2"><span class="level-icon">2️⃣</span> 第二关</a>
+                    <a data-img="img3" data-menu="nothought2" data-level="3"><span class="level-icon">3️⃣</span> 第三关</a>
+                    <a data-img="img4" data-menu="nothought2" data-level="4"><span class="level-icon">4️⃣</span> 第四关</a>
+                    <a data-img="img5" data-menu="nothought2" data-level="5"><span class="level-icon">5️⃣</span> 第五关</a>
+                    <a data-img="img6" data-menu="nothought2" data-level="6"><span class="level-icon">6️⃣</span> 第六关</a>
+                    <a data-img="img7" data-menu="nothought2" data-level="7"><span class="level-icon">7️⃣</span> 第七关</a>
+                    <a data-img="img8" data-menu="nothought2" data-level="8"><span class="level-icon">8️⃣</span> 第八关</a>
+                    <a data-img="img9" data-menu="nothought2" data-level="9"><span class="level-icon">9️⃣</span> 第九关</a>
+                    <a data-img="img10" data-menu="nothought2" data-level="10"><span class="level-icon">🔟</span> 第十关</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 转盘结果弹窗 -->
+    <div class="result-modal" id="resultModal">
+        <div class="result-box">
+            <div class="congrats-title">恭喜你抽到了</div>
+            <div class="result-text" id="resultText">—</div>
+            <button class="close-btn" id="closeModalBtn">好的</button>
+        </div>
+    </div>
+
+    <!-- 关卡图片弹层 -->
+    <div class="image-modal" id="imageModal">
+        <div class="image-box">
+            <div class="img-title" id="imgTitle">关卡图片</div>
+            <div class="img-wrap"><img id="modalImage" src="" alt="关卡图片"></div>
+            <button class="close-img-btn" id="closeImgBtn">关闭</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            /* ==================== 用户本地数据（每个菜单独立） ==================== */
+            var STORAGE_KEY = 'gamehub_levels_passed_v2';
+
+            function loadPassedMap() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return {};
+                    var obj = JSON.parse(raw);
+                    return (obj && typeof obj === 'object') ? obj : {};
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            function savePassedMap(map) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+                } catch (e) {}
+            }
+
+            var passedMap = loadPassedMap();
+
+            function markLevelPassed(menu, level) {
+                if (!menu) return;
+                var n = parseInt(level, 10);
+                if (!n || n < 1) return;
+                if (!Array.isArray(passedMap[menu])) passedMap[menu] = [];
+                if (passedMap[menu].indexOf(n) === -1) {
+                    passedMap[menu].push(n);
+                    savePassedMap(passedMap);
+                }
+                updatePassedUI();
+            }
+
+            function updatePassedUI() {
+                document.querySelectorAll('.dropdown-menu a[data-menu][data-level]').forEach(function (a) {
+                    var menu = a.dataset.menu;
+                    var lv = parseInt(a.dataset.level, 10);
+                    var arr = passedMap[menu] || [];
+                    if (arr.indexOf(lv) !== -1) {
+                        a.classList.add('passed');
+                    } else {
+                        a.classList.remove('passed');
+                    }
+                });
+            }
+
+            /* ==================== 转盘部分 ==================== */
+            var canvas = document.getElementById('wheelCanvas');
+            var ctx = canvas.getContext('2d');
+            var wheelHint = document.getElementById('wheelHint');
+            var wheelContainer = document.getElementById('wheelContainer');
+            var resultModal = document.getElementById('resultModal');
+            var resultText = document.getElementById('resultText');
+            var closeModalBtn = document.getElementById('closeModalBtn');
+
+            var SEGMENTS = 8;
+            var COLORS = ['#FFE5B4', '#FFDAB9', '#FFF0D4', '#FDE2C4', '#FFEACB', '#FFF5E6', '#FFE4C4', '#FCE6C9'];
+            var LABELS = [
+                'dj一小时',
+                'dj半小时',
+                '网上只能狗叫1天',
+                '现实只能狗叫1h',
+                '惊喜1',
+                '惊喜2',
+                '惊喜3',
+                '惊喜4'
+            ];
+
+            canvas.width = 800;
+            canvas.height = 800;
+
+            var rotationAngle = 0;
+            var isSpinning = false;
+            var spinVelocity = 0;
+            var spinDecay = 0.985;
+            var spinStopThreshold = 0.002;
+            var spinLock = false;
+
+            function getCurrentSegmentIndex(angle) {
+                var pointerAngle = -Math.PI / 2;
+                var seg = (Math.PI * 2) / SEGMENTS;
+                var n = ((pointerAngle - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+                var i = Math.floor(n / seg);
+                if (i >= SEGMENTS) i = SEGMENTS - 1;
+                if (i < 0) i = 0;
+                return i;
+            }
+
+            function drawWheel(angle) {
+                var w = canvas.width, h = canvas.height;
+                var cx = w / 2, cy = h / 2;
+                var radius = Math.min(w, h) * 0.43;
+                ctx.clearRect(0, 0, w, h);
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2);
+                ctx.fillStyle = '#142a4e';
+                ctx.fill();
+                ctx.strokeStyle = '#4a7ab8';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                var seg = (Math.PI * 2) / SEGMENTS;
+                for (var i = 0; i < SEGMENTS; i++) {
+                    var start = i * seg + angle;
+                    var end = start + seg;
+
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, radius, start, end);
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS[i % COLORS.length];
+                    ctx.fill();
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, radius, start, end);
+                    ctx.lineTo(cx, cy);
+                    ctx.stroke();
+
+                    var mid = start + seg / 2;
+                    var tr = radius * 0.68;
+                    var tx = cx + Math.cos(mid) * tr;
+                    var ty = cy + Math.sin(mid) * tr;
+
+                    ctx.save();
+                    ctx.translate(tx, ty);
+                    var rot = mid;
+                    if (mid > Math.PI / 2 && mid < 3 * Math.PI / 2) rot += Math.PI;
+                    ctx.rotate(rot);
+                    ctx.font = 'bold 28px "Segoe UI", "Microsoft YaHei", sans-serif';
+                    ctx.fillStyle = '#1e3a5f';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.shadowColor = 'rgba(255,255,255,0.9)';
+                    ctx.shadowBlur = 8;
+                    ctx.fillText(LABELS[i], 0, 0);
+                    ctx.restore();
+                }
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius * 0.18, 0, Math.PI * 2);
+                ctx.fillStyle = '#f0f6ff';
+                ctx.fill();
+                ctx.strokeStyle = '#3a6ab0';
+                ctx.lineWidth = 6;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius * 0.07, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e4d7c';
+                ctx.fill();
+            }
+
+            drawWheel(rotationAngle);
+
+            function spinAnimation() {
+                if (!isSpinning) return;
+                rotationAngle += spinVelocity;
+                spinVelocity *= spinDecay;
+                drawWheel(rotationAngle);
+
+                if (Math.abs(spinVelocity) < spinStopThreshold) {
+                    isSpinning = false;
+                    spinVelocity = 0;
+
+                    var idx = getCurrentSegmentIndex(rotationAngle);
+                    resultText.textContent = LABELS[idx];
+                    resultModal.classList.add('show');
+
+                    wheelHint.textContent = '转盘停啦';
+                    wheelHint.classList.add('clicked');
+                    setTimeout(function () {
+                        wheelHint.textContent = '点击转盘试试运气';
+                        wheelHint.classList.remove('clicked');
+                    }, 1200);
+                    return;
+                }
+                requestAnimationFrame(spinAnimation);
+            }
+
+            function startSpin() {
+                if (isSpinning) return;
+                resultModal.classList.remove('show');
+
+                spinVelocity = (Math.random() > 0.5 ? 1 : -1) * (0.06 + Math.random() * 0.06);
+                isSpinning = true;
+                wheelHint.textContent = '转起来啦...';
+                wheelHint.classList.remove('clicked');
+                requestAnimationFrame(spinAnimation);
+            }
+
+            function handleSpin(e) {
+                if (e) e.preventDefault();
+                if (spinLock) return;
+                spinLock = true;
+                setTimeout(function () { spinLock = false; }, 400);
+                startSpin();
+            }
+
+            canvas.addEventListener('touchstart', handleSpin, { passive: false });
+            canvas.addEventListener('click', handleSpin);
+            wheelHint.addEventListener('touchstart', handleSpin, { passive: false });
+            wheelHint.addEventListener('click', handleSpin);
+            wheelContainer.addEventListener('touchstart', function (e) {
+                if (e.target === canvas || e.target === wheelHint) return;
+                handleSpin(e);
+            }, { passive: false });
+            wheelContainer.addEventListener('click', function (e) {
+                if (e.target === canvas || e.target === wheelHint) return;
+                handleSpin(e);
+            });
+
+            function closeResultModal() {
+                resultModal.classList.remove('show');
+            }
+            closeModalBtn.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                closeResultModal();
+            }, { passive: false });
+            closeModalBtn.addEventListener('click', closeResultModal);
+            resultModal.addEventListener('touchstart', function (e) {
+                if (e.target === resultModal) closeResultModal();
+            }, { passive: false });
+            resultModal.addEventListener('click', function (e) {
+                if (e.target === resultModal) closeResultModal();
+            });
+
+            /* ==================== 下拉菜单 ==================== */
+            var dropdowns = document.querySelectorAll('.dropdown');
+
+            dropdowns.forEach(function (dropdown) {
+                var trigger = dropdown.querySelector('.dropdown-trigger');
+                var menu = dropdown.querySelector('.dropdown-menu');
+                var lock = false;
+
+                function toggle(e) {
+                    if (e) e.preventDefault();
+                    if (lock) return;
+                    lock = true;
+                    setTimeout(function () { lock = false; }, 300);
+
+                    dropdowns.forEach(function (d) {
+                        if (d !== dropdown) d.classList.remove('open');
+                    });
+                    dropdown.classList.toggle('open');
+                }
+
+                trigger.addEventListener('touchstart', toggle, { passive: false });
+                trigger.addEventListener('click', toggle);
+
+                menu.querySelectorAll('a').forEach(function (a) {
+                    function handleLevelClick(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        var key = a.dataset.img;
+                        var menuName = a.dataset.menu;
+                        var level = a.dataset.level;
+                        if (key) {
+                            openImage(key, menuName);
+                            markLevelPassed(menuName, level);
+                        }
+                    }
+
+                    a.addEventListener('touchstart', handleLevelClick, { passive: false });
+                    a.addEventListener('click', handleLevelClick);
+                });
+            });
+
+            document.addEventListener('touchstart', function (e) {
+                dropdowns.forEach(function (d) {
+                    if (!d.contains(e.target)) d.classList.remove('open');
+                });
+            }, { passive: true });
+
+            document.addEventListener('click', function (e) {
+                dropdowns.forEach(function (d) {
+                    if (!d.contains(e.target)) d.classList.remove('open');
+                });
+            });
+
+            /* ==================== 关卡图片弹层 ==================== */
+            var imageModal = document.getElementById('imageModal');
+            var modalImage = document.getElementById('modalImage');
+            var imgTitle = document.getElementById('imgTitle');
+            var closeImgBtn = document.getElementById('closeImgBtn');
+
+            /* 每个菜单、每一关的图片路径；按需修改 */
+            var EXTERNAL_IMAGES = {
+                // dj！冲锋（第一关到第五关）
+                dj: {
+                    1: 'images/1.jpg',
+                    2: 'images/2.jpg',
+                    3: 'images/3.jpg',
+                    4: 'images/4.jpg',
+                    5: 'images/5.jpg'
+                },
+                // 还没想好（第一个）
+                nothought1: {
+                    1: 'images/1.jpg',
+                    2: 'images/2.jpg',
+                    3: 'images/3.jpg',
+                    4: 'images/4.jpg',
+                    5: 'images/5.jpg',
+                    6: 'images/6.jpg',
+                    7: 'images/7.jpg',
+                    8: 'images/8.jpg',
+                    9: 'images/9.jpg',
+                    10: 'images/10.jpg'
+                },
+                // 还没想好（第二个）
+                nothought2: {
+                    1: 'images/1.jpg',
+                    2: 'images/2.jpg',
+                    3: 'images/3.jpg',
+                    4: 'images/4.jpg',
+                    5: 'images/5.jpg',
+                    6: 'images/6.jpg',
+                    7: 'images/7.jpg',
+                    8: 'images/8.jpg',
+                    9: 'images/9.jpg',
+                    10: 'images/10.jpg'
+                }
+            };
+
+            function openImage(key, menuName) {
+                var num = parseInt(key.replace('img', ''), 10) || 1;
+                var menuSet = EXTERNAL_IMAGES[menuName] || {};
+                var src = menuSet[num];
+
+                if (!src) {
+                    modalImage.alt = '第 ' + num + ' 关图片未配置';
+                    modalImage.src = '';
+                } else {
+                    modalImage.alt = '第 ' + num + ' 关图片';
+                    modalImage.src = src;
+                }
+
+                modalImage.onerror = function () {
+                    modalImage.alt = '图片加载失败，请检查 ' + src + ' 是否存在';
+                };
+
+                imgTitle.textContent = '第 ' + num + ' 关';
+                imageModal.classList.add('show');
+
+                dropdowns.forEach(function (d) { d.classList.remove('open'); });
+            }
+
+            function closeImageModal() {
+                imageModal.classList.remove('show');
+            }
+            closeImgBtn.addEventListener('touchstart', function (e) {
+                e.preventDefault();
+                closeImageModal();
+            }, { passive: false });
+            closeImgBtn.addEventListener('click', closeImageModal);
+            imageModal.addEventListener('touchstart', function (e) {
+                if (e.target === imageModal) closeImageModal();
+            }, { passive: false });
+            imageModal.addEventListener('click', function (e) {
+                if (e.target === imageModal) closeImageModal();
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    dropdowns.forEach(function (d) { d.classList.remove('open'); });
+                    resultModal.classList.remove('show');
+                    imageModal.classList.remove('show');
+                }
+            });
+
+            /* 页面加载时，恢复三个菜单各自的通关黄色状态 */
+            updatePassedUI();
+        })();
+    </script>
+</body>
+</html>
