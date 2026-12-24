@@ -103,6 +103,41 @@
             box-shadow: 0 0 0 4px #0d1f3c, 0 0 14px rgba(100, 160, 255, 0.6);
         }
 
+
+        /* 三个额外的小转盘 */
+        .small-wheels-section {
+            width: 100%; display: flex; flex-direction: column; align-items: center; gap: .9rem;
+            margin-top: .3rem; padding-top: 1.25rem; border-top: 1px solid rgba(150,190,240,.22);
+        }
+        .small-wheels-title { color: #dceaff; font-size: 1.05rem; font-weight: 800; letter-spacing: .08em; }
+        .small-wheels-grid {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: clamp(.45rem, 2vw, .9rem); width: 100%;
+        }
+        .small-wheel-card { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .55rem; }
+        .small-wheel-container {
+            position: relative; width: 100%; max-width: 170px; aspect-ratio: 1 / 1;
+            filter: drop-shadow(0 8px 14px rgba(0,20,60,.55));
+            cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+        }
+        .small-wheel-canvas {
+            width: 100%; height: 100%; display: block; border-radius: 50%; background: #fefefe;
+            box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 0 6px rgba(120,170,240,.65), 0 10px 20px -8px rgba(0,0,0,.65);
+            touch-action: manipulation;
+        }
+        .small-wheel-container.spinning { animation: smallWheelGlow .8s ease-in-out infinite alternate; }
+        @keyframes smallWheelGlow {
+            from { filter: drop-shadow(0 6px 10px rgba(70,140,255,.3)); }
+            to { filter: drop-shadow(0 8px 20px rgba(120,190,255,.9)); }
+        }
+        .small-wheel-hint { color: #9fbee8; font-size: .85rem; text-align: center; }
+        .small-result-list { text-align: center; }
+        .small-result-item { margin: .75rem 0; color: #fff; font-size: 1.35rem; font-weight: 800; }
+        @media (max-width: 420px) {
+            .small-wheels-grid { gap: .4rem; }
+            .small-wheel-hint { font-size: .76rem; }
+        }
+
         .wheel-hint {
             margin-top: 1.4rem; font-size: 1rem; color: #a0c0e8; letter-spacing: 1px;
             background: rgba(30, 60, 110, 0.7); padding: 0.55rem 1.4rem; border-radius: 40px;
@@ -288,6 +323,30 @@
             </div>
             <div class="wheel-hint" id="wheelHint">点击转盘试试运气</div>
         </div>
+        <div class="small-wheels-section">
+            <div class="small-wheels-title">✨ 额外幸运小转盘</div>
+            <div class="small-wheels-grid">
+                <div class="small-wheel-card">
+                    <div class="small-wheel-container" data-small-wheel="0">
+                        <div class="pointer"></div>
+                        <canvas class="small-wheel-canvas" width="600" height="600" aria-label="DJ 小转盘"></canvas>
+                    </div>
+                </div>
+                <div class="small-wheel-card">
+                    <div class="small-wheel-container" data-small-wheel="1">
+                        <div class="pointer"></div>
+                        <canvas class="small-wheel-canvas" width="600" height="600" aria-label="灵感小转盘"></canvas>
+                    </div>
+                </div>
+                <div class="small-wheel-card">
+                    <div class="small-wheel-container" data-small-wheel="2">
+                        <div class="pointer"></div>
+                        <canvas class="small-wheel-canvas" width="600" height="600" aria-label="惊喜小转盘"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="small-wheel-hint" id="smallWheelHint">点击任意一个小转盘，三个小转盘同时启动</div>
+        </div>
 
         <div class="links-section">
             <!-- 下拉菜单 1：dj！冲锋（第一关到第五关） -->
@@ -345,6 +404,15 @@
     </div>
 
     <!-- 转盘结果弹窗 -->
+
+    <div class="result-modal" id="smallResultModal">
+        <div class="result-box">
+            <div class="congrats-title">恭喜你抽到了</div>
+            <div class="result-text" id="smallResultText">—</div>
+            <button class="close-btn" id="closeSmallModalBtn">好的</button>
+        </div>
+    </div>
+
     <div class="result-modal" id="resultModal">
         <div class="result-box">
             <div class="congrats-title">恭喜你抽到了</div>
@@ -594,6 +662,98 @@
             resultModal.addEventListener('click', function (e) {
                 if (e.target === resultModal) closeResultModal();
             });
+
+            /* ==================== 三个额外小转盘（互相联动，不影响大转盘） ==================== */
+            (function initSmallWheels() {
+                var smallHint = document.getElementById('smallWheelHint');
+                var smallResultModal = document.getElementById('smallResultModal');
+                var smallResultText = document.getElementById('smallResultText');
+                var closeSmallModalBtn = document.getElementById('closeSmallModalBtn');
+                var containers = Array.prototype.slice.call(document.querySelectorAll('.small-wheel-container'));
+                var labels = [
+                    ['室内', '户外'],
+                    ['dj', '尾巴', '锁'],
+                    ['项圈', '女装', '束缚']
+                ];
+                var colors = ['#FFE5B4', '#FFDAB9', '#FFF0D4'];
+                var states = [];
+                var groupSpinning = false;
+
+                function draw(ctx, canvas, angle, items) {
+                    var count = items.length, w = canvas.width, cx = w / 2, cy = canvas.height / 2;
+                    var radius = Math.min(w, canvas.height) * .43, seg = Math.PI * 2 / count;
+                    ctx.clearRect(0, 0, w, canvas.height);
+                    ctx.beginPath(); ctx.arc(cx, cy, radius + 9, 0, Math.PI * 2);
+                    ctx.fillStyle = '#142a4e'; ctx.fill(); ctx.strokeStyle = '#4a7ab8'; ctx.lineWidth = 3; ctx.stroke();
+                    for (var i = 0; i < count; i++) {
+                        var start = i * seg + angle, end = start + seg;
+                        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, radius, start, end); ctx.closePath();
+                        ctx.fillStyle = colors[i % colors.length]; ctx.fill();
+                        ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke();
+                        var mid = start + seg / 2, tr = radius * (count === 2 ? .62 : .65);
+                        ctx.save(); ctx.translate(cx + Math.cos(mid) * tr, cy + Math.sin(mid) * tr);
+                        var rot = mid;
+                        if (mid > Math.PI / 2 && mid < 3 * Math.PI / 2) rot += Math.PI;
+                        ctx.rotate(rot);
+                        ctx.font = 'bold ' + (count === 2 ? '29px' : '25px') + ' "Segoe UI", "Microsoft YaHei", sans-serif';
+                        ctx.fillStyle = '#1e3a5f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = 7; ctx.fillText(items[i], 0, 0); ctx.restore();
+                    }
+                    ctx.beginPath(); ctx.arc(cx, cy, radius * .15, 0, Math.PI * 2);
+                    ctx.fillStyle = '#f0f6ff'; ctx.fill(); ctx.strokeStyle = '#3a6ab0'; ctx.lineWidth = 5; ctx.stroke();
+                    ctx.beginPath(); ctx.arc(cx, cy, radius * .06, 0, Math.PI * 2); ctx.fillStyle = '#1e4d7c'; ctx.fill();
+                }
+                function resultIndex(angle, count) {
+                    var offset = ((-Math.PI / 2 - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+                    return Math.min(count - 1, Math.floor(offset / (Math.PI * 2 / count)));
+                }
+
+                containers.forEach(function (container, i) {
+                    var canvas = container.querySelector('canvas'), ctx = canvas.getContext('2d');
+                    var state = { container: container, canvas: canvas, ctx: ctx, labels: labels[i], angle: 0, velocity: 0, spinning: false, result: '' };
+                    states.push(state); draw(ctx, canvas, 0, state.labels);
+                    container.addEventListener('click', startAll);
+                    container.addEventListener('touchstart', function (e) { e.preventDefault(); startAll(); }, { passive: false });
+                });
+
+                function startAll(e) {
+                    if (e) e.preventDefault();
+                    if (groupSpinning) return;
+                    groupSpinning = true; smallResultModal.classList.remove('show');
+                    smallHint.textContent = '三个小转盘同步旋转中…';
+                    states.forEach(function (s) {
+                        s.spinning = true; s.container.classList.add('spinning');
+                        s.velocity = (Math.random() > .5 ? 1 : -1) * (.13 + Math.random() * .08);
+                        s.decay = .987 + Math.random() * .004; s.threshold = .0018 + Math.random() * .0008;
+                    });
+                    requestAnimationFrame(animate);
+                }
+                function animate() {
+                    var moving = false;
+                    states.forEach(function (s) {
+                        if (!s.spinning) return;
+                        s.angle += s.velocity; s.velocity *= s.decay; draw(s.ctx, s.canvas, s.angle, s.labels);
+                        if (Math.abs(s.velocity) < s.threshold) {
+                            s.spinning = false; s.container.classList.remove('spinning');
+                            s.result = s.labels[resultIndex(s.angle, s.labels.length)];
+                        } else moving = true;
+                    });
+                    if (moving) requestAnimationFrame(animate);
+                    else {
+                        groupSpinning = false;
+                        smallHint.textContent = '三个小转盘都停啦！点击任意小转盘再抽一次';
+                        smallResultText.innerHTML = states.map(function (s) {
+                            return '<div style="margin:.35rem 0;">' + s.result + '</div>';
+                        }).join('');
+                        smallResultModal.classList.add('show');
+                    }
+                }
+                function close() { smallResultModal.classList.remove('show'); }
+                closeSmallModalBtn.addEventListener('click', close);
+                closeSmallModalBtn.addEventListener('touchstart', function (e) { e.preventDefault(); close(); }, { passive: false });
+                smallResultModal.addEventListener('click', function (e) { if (e.target === smallResultModal) close(); });
+                smallResultModal.addEventListener('touchstart', function (e) { if (e.target === smallResultModal) close(); }, { passive: false });
+            })();
 
             /* ==================== 下拉菜单 ==================== */
             var dropdowns = document.querySelectorAll('.dropdown');
